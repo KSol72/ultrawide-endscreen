@@ -1,0 +1,97 @@
+{
+	"geode": "6.2.0",
+	"gd": {
+		"win": "2.2091"
+	},
+	"id": "ksol72.ultrawide-endscreen",
+	"name": "Ultrawide Endscreen",
+	"version": "1.2.2",
+	"developer": "KSol72",
+	"description": "Frames the end of a level for a 16:9 crop when playing on an ultrawide monitor.",
+	"links": {
+		"source": "https://github.com/KSol72/ultrawide-endscreen"
+	},
+	"tags": ["enhancement", "interface", "offline"],
+	"settings": {
+		"framing-title": {
+			"name": "Framing",
+			"type": "title"
+		},
+		"enabled": {
+			"name": "Enabled",
+			"description": "Lets the camera move past the end wall so the endscreen is framed for your recording.",
+			"type": "bool",
+			"default": true
+		},
+		"aspect-ratio": {
+			"name": "Recording Aspect Ratio",
+			"description": "The shape you crop your recordings to. The crop is expected to be in the <cy>center</c> of the screen.",
+			"type": "string",
+			"default": "16:9",
+			"one-of": ["16:9", "16:10", "4:3", "21:9"],
+			"enable-if": "enabled"
+		},
+		"nudge": {
+			"name": "Wall Nudge",
+			"description": "Fine-tunes where the end wall stops. <cg>Positive</c> moves the wall further left, <cr>negative</c> moves it further right. 0 matches a real monitor of the chosen shape.",
+			"type": "float",
+			"default": 0,
+			"min": -150,
+			"max": 150,
+			"control": {
+				"slider": true,
+				"slider-step": 5,
+				"input": true
+			},
+			"enable-if": "enabled"
+		},
+		"gap-title": {
+			"name": "Past The Wall",
+			"type": "title"
+		},
+		"black": {
+			"name": "Entirely Black",
+			"description": "Makes everything past the end wall <cy>entirely black</c>. If you also choose an image, it is placed on top of the black.",
+			"type": "bool",
+			"default": false,
+			"enable-if": "enabled"
+		},
+		"image": {
+			"name": "Your Image",
+			"description": "Places your own image past the end wall. It can be a <cy>PNG</c>, <cy>JPG</c> or animated <cy>GIF</c>, and it can be <cg>transparent</c>. It is outside the crop, so only you can see it. Use the <cy>reset button</c> to remove it.",
+			"type": "file",
+			"default": "No image",
+			"control": {
+				"filters": [
+					{
+						"description": "Images",
+						"files": ["*.png", "*.jpg", "*.jpeg", "*.gif"]
+					}
+				]
+			},
+			"enable-if": "enabled"
+		},
+		"image-size": {
+			"name": "Image Size",
+			"description": "How big your image is. It never gets bigger than the space past the wall, so it can't end up in your recording.",
+			"type": "float",
+			"default": 1,
+			"min": 0.1,
+			"max": 2,
+			"control": {
+				"slider": true,
+				"slider-step": 0.05,
+				"input": true
+			},
+			"enable-if": "enabled"
+		},
+		"image-position": {
+			"name": "Image Position",
+			"description": "<cy>Bottom</c> puts the image on the ground, or on the lower edge of the screen if everything is black. <cy>Center</c> puts it in the middle.",
+			"type": "string",
+			"default": "Bottom",
+			"one-of": ["Bottom", "Center"],
+			"enable-if": "enabled"
+		}
+	}
+}
