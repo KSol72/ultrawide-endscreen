@@ -1,12 +1,14 @@
 #include <Geode/Geode.hpp>
 #include <Geode/loader/SettingV3.hpp>
 #include <Geode/modify/GJBaseGameLayer.hpp>
+#include <Geode/modify/PlayLayer.hpp>
 #include <Geode/ui/LazySprite.hpp>
 #include <Geode/utils/async.hpp>
 #include <Geode/utils/file.hpp>
 
 #include <chrono>
 
+#include "EndWall.hpp"
 #include "Gif.hpp"
 #include "LevelSpace.hpp"
 #include "Placement.hpp"
@@ -31,6 +33,12 @@ using namespace geode::prelude;
 //
 // That leaves a gap past the wall. It is outside the crop, so whatever is shown there never
 // ends up in the recording.
+//
+// When the level ends, the camera glides to the height of the wall. That decides how the end of the
+// level is framed, so the wall has to be exactly as high as on a real 16:9 monitor. The game puts it
+// at the height of the camera when it comes near the screen and then leaves it there. An ultrawide
+// monitor sees it much earlier, which is too low or too high when the player flies up or down.
+// UltrawidePlayLayer does this again at the moment when the crop comes near the wall.
 
 namespace {
     // Cached because updateCamera runs on every physics step.
@@ -67,21 +75,21 @@ namespace {
         listenForSettingChanges<T>(key, F(callback));
     }
 
-    float getCameraLimitShift(GJBaseGameLayer* layer) {
+    // How much of the window's width is not part of the crop, or 0 if there is nothing to do.
+    float getHiddenWidth(GJBaseGameLayer* layer) {
         // The camera limit only exists when there is an end wall, which rules out
         // platformer levels and the editor.
-        if (!s_enabled || !layer->m_endPortal) return 0.f;
+        if (!s_enabled || !layer->m_endPortal || layer->m_gameState.m_cameraZoom <= 0.f) return 0.f;
 
-        float const zoom = layer->m_gameState.m_cameraZoom;
-        if (zoom <= 0.f) return 0.f;
-
+        // The window can already be as narrow as the target. Then vanilla framing is correct.
         auto const winSize = CCDirector::get()->getWinSize();
-        float const hiddenWidth = winSize.width - winSize.height * s_aspectRatio;
+        return std::max(0.f, winSize.width - winSize.height * s_aspectRatio);
+    }
 
-        // The window is already as narrow as the target, so vanilla framing is correct.
+    float getCameraLimitShift(GJBaseGameLayer* layer) {
+        float const hiddenWidth = getHiddenWidth(layer);
         if (hiddenWidth <= 0.f) return 0.f;
-
-        return (hiddenWidth / 2.f + s_nudge) / zoom;
+        return (hiddenWidth / 2.f + s_nudge) / layer->m_gameState.m_cameraZoom;
     }
 }
 
@@ -402,5 +410,73 @@ class $modify(UltrawideGameLayer, GJBaseGameLayer) {
         Ref<CCNode> const keep = image;
         image->removeFromParentAndCleanup(false);
         parent->addChild(image);
+    }
+};
+
+class $modify(UltrawidePlayLayer, PlayLayer) {
+    struct Fields {
+        // Whether the wall is shown on a monitor with the shape of the crop, and how high it is there.
+        bool m_settled = false;
+        float m_height = wall::START_Y;
+    };
+
+    void resetLevel() {
+        *m_fields.self() = {};
+        PlayLayer::resetLevel();
+    }
+
+    void updateVisibility(float dt) {
+        // Once the level is beaten, everything flies to where the wall is.
+        if (getHiddenWidth(this) <= 0.f || m_levelEndAnimationStarted) {
+            PlayLayer::updateVisibility(dt);
+            return;
+        }
+        bool const wasVisible = m_endPortal->isVisible();
+        PlayLayer::updateVisibility(dt);
+        this->placeWall(wasVisible);
+    }
+
+    // The camera glides to this position. If the level ends before the crop came near the wall, the
+    // wall only follows the camera so far.
+    void playEndAnimationToPos(CCPoint position) {
+        auto fields = m_fields.self();
+        // Tall levels move the wall themselves, and the end trigger uses another position.
+        if (getHiddenWidth(this) > 0.f && !fields->m_settled && !m_levelEndAnimationStarted && m_sectionYFactor == 0.f
+            && !m_endPortal->m_startPosHeightRelated && position == m_endPortal->getStartPos()) {
+            position.y = fields->m_height;
+            m_endPortal->setStartPos(position);
+        }
+        PlayLayer::playEndAnimationToPos(position);
+    }
+
+    // What a monitor with the shape of the crop would show. The game uses the same camera position
+    // to decide whether the wall is near.
+    wall::View getCrop() {
+        auto const& state = m_gameState;
+        auto const size = CCDirector::get()->getWinSize() / state.m_cameraZoom;
+        float const hidden = getHiddenWidth(this) / state.m_cameraZoom;
+        wall::View const view {
+            state.m_cameraLastPosition.x + hidden / 2.f, state.m_cameraLastPosition.y, size.width - hidden, size.height,
+        };
+        return wall::rotated(view, state.m_cameraAngle);
+    }
+
+    void placeWall(bool wasVisible) {
+        auto fields = m_fields.self();
+        if (!m_endPortal->isVisible()) {
+            fields->m_settled = false;
+            return;
+        }
+
+        auto const crop = this->getCrop();
+        bool const inCrop = wall::isNear(crop.x, crop.width, m_sectionXFactor, m_endPortal->m_outerSectionIndex)
+            && wall::isNear(crop.y, crop.height, m_sectionYFactor, m_endPortal->m_middleSectionIndex);
+        bool const wasSettled = std::exchange(fields->m_settled, inCrop);
+
+        // Until then it moves along with the camera, so that it already looks right on the screen.
+        if (!inCrop) return m_endPortal->updateEndPos(false);
+        // This is what the game does when the wall appears.
+        if (!wasSettled && wasVisible) m_endPortal->updateEndPos(true);
+        fields->m_height = m_endPortal->getStartPos().y;
     }
 };
