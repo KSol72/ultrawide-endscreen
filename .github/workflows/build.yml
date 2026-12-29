@@ -1,0 +1,66 @@
+name: Build Geode Mod
+
+on:
+  push:
+    branches:
+      - "**"
+  workflow_dispatch:
+    inputs:
+      release:
+        description: Also publish a release for the version in mod.json
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Windows
+    runs-on: windows-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up Visual C++
+        uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Build the mod
+        id: build
+        uses: geode-sdk/build-geode-mod@main
+        with:
+          build-config: RelWithDebInfo
+          use-lto: false
+          ccache-variant: ""
+          configure-args: -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Build Output
+          path: ${{ steps.build.outputs.build-output }}
+          if-no-files-found: error
+
+  release:
+    name: Release
+    needs: build
+    if: github.event_name == 'workflow_dispatch' && inputs.release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: Build Output
+          path: output
+
+      # Fails if this version was released before, because released files must never change.
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="v$(jq -r '.version | ltrimstr("v")' mod.json)"
+          name="$(jq -r '.name' mod.json)"
+          gh release create "$version" output/*.geode --target "$GITHUB_SHA" --title "$name $version" --notes-file changelog.md
