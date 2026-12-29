@@ -4,7 +4,7 @@ Makes the end of a level look right when you play on an ultrawide monitor (21:9,
 
 Normally the end wall is stuck to the right edge of your screen. On an ultrawide monitor that is far outside a 16:9 crop, so the ending looks off-center in the final video.
 
-This mod lets the camera keep going past the wall, so the **middle** of your screen shows what a 16:9 monitor would show.
+This mod lets the camera keep going past the wall, so the **middle** of your screen shows what a 16:9 monitor would show. The camera also stops at the same height as on a 16:9 monitor, even when you fly up or down at the very end.
 
 You can also decide what is past the wall: the rest of the level, nothing but black, or your own image or GIF.
 

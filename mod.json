@@ -5,7 +5,7 @@
 	},
 	"id": "ksol72.ultrawide-endscreen",
 	"name": "Ultrawide Endscreen",
-	"version": "1.2.2",
+	"version": "1.2.5",
 	"developer": "KSol72",
 	"description": "Frames the end of a level for a 16:9 crop when playing on an ultrawide monitor.",
 	"links": {

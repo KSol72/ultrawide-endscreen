@@ -4,7 +4,7 @@
 
 A [Geode](https://geode-sdk.org) mod for Geometry Dash. It makes the end of a level look right when you play on an ultrawide monitor and crop your recording to 16:9 afterwards.
 
-Normally the end wall sticks to the right edge of your screen. On a 21:9 or 32:9 monitor that is far outside a 16:9 crop, so the ending looks off-center in the final video. This mod lets the camera keep going past the wall, so the middle of your screen shows what a 16:9 monitor would show.
+Normally the end wall sticks to the right edge of your screen. On a 21:9 or 32:9 monitor that is far outside a 16:9 crop, so the ending looks off-center in the final video. This mod lets the camera keep going past the wall, so the middle of your screen shows what a 16:9 monitor would show. The camera also stops at the same height as on a 16:9 monitor, even when you fly up or down at the very end.
 
 Only the camera changes. Gameplay, percentages and completion are not affected.
 
