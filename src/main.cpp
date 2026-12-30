@@ -3,13 +3,10 @@
 #include <Geode/modify/GJBaseGameLayer.hpp>
 #include <Geode/modify/PlayLayer.hpp>
 #include <Geode/ui/LazySprite.hpp>
-#include <Geode/utils/async.hpp>
-#include <Geode/utils/file.hpp>
 
 #include <chrono>
 
 #include "EndWall.hpp"
-#include "Gif.hpp"
 #include "LevelSpace.hpp"
 #include "Placement.hpp"
 
@@ -106,7 +103,7 @@ $on_mod(Loaded) {
     onSetting<std::string>("image-position", [](std::string const& value) { s_imageCentered = value == "Center"; });
 }
 
-// The player's own picture or GIF in the gap. Its parent has to use level coordinates.
+// The player's own image in the gap. Its parent has to use level coordinates.
 class WallImage final : public CCNode {
 public:
     static WallImage* create(GJBaseGameLayer* layer) {
@@ -135,105 +132,30 @@ private:
     GJBaseGameLayer* m_layer = nullptr;
     float m_space = 0.f;
     int m_version = 0;
-
-    CCSprite* m_sprite = nullptr;
-    // Set for pictures, which are ready a little later than their sprite.
-    LazySprite* m_picture = nullptr;
-    std::unique_ptr<wall::GifPlayer> m_gif;
-    std::vector<uint8_t> m_pixels;
-    Clock::time_point m_nextFrame;
+    LazySprite* m_sprite = nullptr;
 
     bool m_seen = false;
     Clock::time_point m_seenSince;
 
-    // Everything slow happens in the background, so the level doesn't stutter.
+    // LazySprite opens the file in the background, so the level doesn't stutter. ImagePlus makes
+    // this work for GIFs too, and plays them.
     void load() {
         m_version = s_imageVersion;
-        m_gif.reset();
         if (m_sprite) m_sprite->removeFromParent();
         m_sprite = nullptr;
-        m_picture = nullptr;
-        // Without an image the setting contains a text instead of a path.
-        if (!s_image.isFile()) return;
+        // Without an image the setting contains the text "No image" instead of a path.
+        if (!s_image.isAbsolute()) return;
 
-        async::runtime().spawnBlocking<void>([self = WeakRef(this), version = m_version, path = s_image]() mutable {
-            auto file = file::readBinary(path);
-            std::string error;
-            std::vector<uint8_t> data;
-            std::optional<wall::Gif> gif;
-            if (file.isErr()) {
-                error = fmt::format("{}", file.unwrapErr());
-            }
-            else {
-                data = std::move(file).unwrap();
-                if (wall::Gif::matches(data)) {
-                    gif = wall::Gif::open(std::move(data));
-                    if (!gif) error = "the GIF is damaged or too big";
-                }
-            }
-            queueInMainThread([self = std::move(self), version, error = std::move(error), data = std::move(data), gif = std::move(gif)]() mutable {
-                auto image = self.lock();
-                if (!image || image->m_version != version) return;
-                if (!error.empty()) image->onError(error);
-                else if (gif) image->m_gif = std::make_unique<wall::GifPlayer>(std::move(*gif));
-                else image->loadPicture(std::move(data));
-            });
-        });
-    }
-
-    void loadPicture(std::vector<uint8_t> data) {
-        auto sprite = LazySprite::create({ 1.f, 1.f }, false);
-        if (!sprite) return;
-        this->addChild(sprite);
-        m_sprite = sprite;
-        m_picture = sprite;
-        sprite->setLoadCallback([this](Result<> result) {
-            if (result.isErr()) this->onError(result.unwrapErr());
-        });
-        sprite->loadFromData(std::move(data));
-    }
-
-    void onError(std::string const& error) {
-        log::warn("Unable to open the image {}: {}", s_image, error);
-        Notification::create("Ultrawide Endscreen can't open your image", NotificationIcon::Error)->show();
-    }
-
-    // Shows the next frame of the GIF if it is time for it.
-    void updateGif(bool inView) {
-        // The first frame is prepared right away, the rest only plays while it can be seen.
-        if (m_sprite && (!inView || !m_gif->isAnimated())) return;
-        auto const now = Clock::now();
-        if (m_sprite && now < m_nextFrame) return;
-
-        float delay = 0.f;
-        if (!m_gif->take(m_pixels, delay)) return;
-        auto const duration = std::chrono::duration_cast<Clock::duration>(std::chrono::duration<float>(delay));
-        // Keeps the pace, except after a break.
-        m_nextFrame = now - m_nextFrame > std::chrono::milliseconds(100) ? now + duration : m_nextFrame + duration;
-
-        auto const width = m_gif->getWidth();
-        auto const height = m_gif->getHeight();
-        if (m_sprite) {
-            ccGLBindTexture2D(m_sprite->getTexture()->getName());
-            glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, width, height, GL_RGBA, GL_UNSIGNED_BYTE, m_pixels.data());
-            return;
-        }
-
-        auto texture = new CCTexture2D();
-        CCSize const size(static_cast<float>(width), static_cast<float>(height));
-        if (texture->initWithData(m_pixels.data(), kCCTexture2DPixelFormat_RGBA8888, width, height, size)) {
-            m_sprite = CCSprite::createWithTexture(texture);
-        }
-        texture->release();
-        if (!m_sprite) {
-            m_gif.reset();
-            this->onError("unable to create a texture");
-            return;
-        }
-        // Empty pixels are black, so colors count as already multiplied by their alpha.
-        m_sprite->setBlendFunc({ GL_ONE, GL_ONE_MINUS_SRC_ALPHA });
-        m_sprite->setOpacityModifyRGB(true);
+        m_sprite = LazySprite::create({ 1.f, 1.f }, false);
+        if (!m_sprite) return;
         this->addChild(m_sprite);
+        m_sprite->setLoadCallback([path = s_image](Result<> result) {
+            if (result.isOk()) return;
+            log::warn("Unable to open the image {}: {}", path, result.unwrapErr());
+            Notification::create("Ultrawide Endscreen can't open your image", NotificationIcon::Error)->show();
+        });
+        // Not from the cache, because the file may have been edited since the last level.
+        m_sprite->loadFromFile(s_image, LazySprite::Format::kFmtUnKnown, true);
     }
 
     // Returns whether there is something to draw.
@@ -252,9 +174,7 @@ private:
             winSize.height / zoom,
         };
         bool const inView = gap.width > 0.f && state.m_cameraPosition.x + winSize.width / zoom > gap.left;
-        if (m_gif) this->updateGif(inView);
-
-        if (!inView || !m_sprite || (m_picture && !m_picture->isLoaded())) {
+        if (!inView || !m_sprite || !m_sprite->isLoaded()) {
             m_seen = false;
             return false;
         }
@@ -366,6 +286,12 @@ class $modify(UltrawideGameLayer, GJBaseGameLayer) {
         bool m_created = false;
     };
 
+    // As close to the game's own code as possible, so that no other mod's hook sees the changed
+    // length in the meantime.
+    static void onModify(auto& self) {
+        (void)self.setHookPriorityPre("GJBaseGameLayer::updateCamera", Priority::VeryLate);
+    }
+
     void updateCamera(float dt) {
         float const shift = getCameraLimitShift(this);
         if (shift == 0.f) {
@@ -374,8 +300,9 @@ class $modify(UltrawideGameLayer, GJBaseGameLayer) {
             return;
         }
 
-        // m_levelLength is also used for the level percentage, so it is only changed while
-        // the camera reads it, and the exact original value is put back afterwards.
+        // The game works out the camera limit in the middle of this function and offers no other way
+        // to change it. m_levelLength is also used for the level percentage, so it is only changed
+        // while the camera reads it, and the exact original value is put back right afterwards.
         float const levelLength = m_levelLength;
         m_levelLength = levelLength + shift;
         GJBaseGameLayer::updateCamera(dt);

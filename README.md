@@ -18,15 +18,20 @@ Only the camera changes. Gameplay, percentages and completion are not affected.
 | Your Image | Puts your own PNG, JPG or GIF past the wall, outside the crop |
 | Image Size, Image Position | How big your image is and where it sits |
 
-Platformer levels have no end wall, so nothing changes there.
+Platformer levels have no end wall, so nothing changes there. GIFs are played by ImagePlus, which loads all of their pictures at once, so very long and big ones need a lot of memory.
 
 ## Install
 
-You need Windows, Geometry Dash 2.2091 and Geode 6.2.0 or newer.
+You need Windows, Geometry Dash 2.2091, Geode 6.2.0 or newer, and the mod [ImagePlus](https://geode-sdk.org/mods/prevter.imageplus) 1.2.3 or newer.
 
-1. Download the `.geode` file from [Releases](../../releases).
-2. Put it in the `geode/mods` folder inside your Geometry Dash folder.
-3. Restart the game.
+1. Get ImagePlus from Geode's mod list in the game.
+2. Download the `.geode` file of this mod from [Releases](../../releases).
+3. Put it in the `geode/mods` folder inside your Geometry Dash folder.
+4. Restart the game.
+
+## Code
+
+[HOW_IT_WORKS.md](HOW_IT_WORKS.md) explains every file and every hook.
 
 ## Made with AI
 

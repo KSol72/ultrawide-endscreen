@@ -13,7 +13,7 @@ You can also decide what is past the wall: the rest of the level, nothing but bl
 - <cy>Recording Aspect Ratio</c>: the shape you crop your videos to
 - <cy>Wall Nudge</c>: fine-tune where the wall stops
 - <cy>Entirely Black</c>: makes everything past the wall black
-- <cy>Your Image</c>: places your own PNG, JPG or GIF past the wall, transparent ones work too
+- <cy>Your Image</c>: places your own PNG, JPG or animated GIF past the wall, transparent ones work too
 - <cy>Image Size</c> and <cy>Image Position</c>: how big your image is and where it is
 
 # Notes
@@ -21,6 +21,7 @@ You can also decide what is past the wall: the rest of the level, nothing but bl
 - Only the camera changes. Gameplay, percentages and completion are not affected.
 - Everything past the wall is outside the crop, so it is not in your final video.
 - Platformer levels have no end wall, so nothing changes there.
+- GIFs are played by the mod <cy>ImagePlus</c>, which loads all of their pictures at once. Very long and big GIFs need a lot of memory and can make the level stutter when they are loaded.
 
 # AI Disclaimer
 

@@ -1,0 +1,54 @@
+# Builds the mod for the platforms that mod.json does not list, to find out whether it could support
+# them. Started by hand. The files are for testing on such a device and are never released.
+name: Try other platforms
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        config:
+          - name: macOS
+            os: macos-latest
+
+          - name: iOS
+            os: macos-latest
+            target: iOS
+
+          - name: Android32
+            os: ubuntu-latest
+            target: Android32
+
+          - name: Android64
+            os: ubuntu-latest
+            target: Android64
+
+    name: ${{ matrix.config.name }}
+    runs-on: ${{ matrix.config.os }}
+
+    steps:
+      - uses: actions/checkout@v7
+
+      # Without this, the build stops because the mod is not made for the platform. Only changes the
+      # copy on the build server.
+      - name: Add the platforms to mod.json
+        run: |
+          jq '.gd = (.gd.win as $v | {win: $v, mac: $v, ios: $v, android: $v})' mod.json > changed.json
+          mv changed.json mod.json
+
+      - name: Build the mod
+        id: build
+        uses: geode-sdk/build-geode-mod@main
+        with:
+          target: ${{ matrix.config.target }}
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Test build ${{ matrix.config.name }}
+          path: ${{ steps.build.outputs.build-output }}
+          if-no-files-found: error
